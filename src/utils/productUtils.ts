@@ -13,7 +13,6 @@ export const MAX_IMAGES_PER_PRODUCT = 5;
 export const DEFAULT_CATEGORY_SUGGESTIONS = [
   'HOMMES',
   'FEMMES',
-  'ACCESSOIRES',
   'POCHETTE TELEPHONE',
   'PACKS',
 ] as const;

@@ -27,7 +27,7 @@ interface ProductModalProps {
   onErrorToast: (message: string) => void;
 }
 
-const SUB_CATEGORY_SUGGESTIONS = ['watches', 'glasses', 'bags', 'shoes', 'accessories', 'perfumes'];
+const SUB_CATEGORY_SUGGESTIONS = ['watches', 'glasses', 'ceintures', 'bags', 'shoes', 'perfumes'];
 
 export function ProductModal({
   isOpen,
@@ -113,7 +113,12 @@ export function ProductModal({
     [...DEFAULT_CATEGORY_SUGGESTIONS],
     availableCategories.filter((cat) => {
       const normalized = cat.trim().toLocaleUpperCase('fr');
-      return Boolean(normalized) && normalized !== 'PROMOTION' && normalized !== 'PROMO';
+      return (
+        Boolean(normalized) &&
+        normalized !== 'PROMOTION' &&
+        normalized !== 'PROMO' &&
+        normalized !== 'ACCESSOIRES'
+      );
     })
   );
 
@@ -267,7 +272,7 @@ export function ProductModal({
                 list="sub-category-suggestions"
                 value={values.sub_category}
                 onChange={(e) => setValues((prev) => ({ ...prev, sub_category: e.target.value }))}
-                placeholder="Ex : watches, glasses, bags..."
+                placeholder="Ex : watches, glasses, ceintures..."
                 className="w-full h-12 sm:h-11 px-3.5 rounded-xl sm:rounded-lg bg-white border border-slate-300 text-base sm:text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
               />
               <datalist id="sub-category-suggestions">
