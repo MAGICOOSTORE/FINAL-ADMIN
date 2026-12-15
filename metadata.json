@@ -1,0 +1,6 @@
+{
+  "name": "Magicoo Store - Admin",
+  "description": "Tableau de bord d'administration e-commerce pour gérer le catalogue produits de Magicoo Store.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
