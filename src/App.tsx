@@ -8,12 +8,13 @@ import { AlertCircle, PackageOpen, Plus, RefreshCw } from 'lucide-react';
 import { DeleteConfirmModal } from './components/DeleteConfirmModal';
 import { FilterBar } from './components/FilterBar';
 import { Header } from './components/Header';
+import { PackPriceCard } from './components/PackPriceCard';
 import { PinLoginScreen } from './components/PinLoginScreen';
 import { ProductCard } from './components/ProductCard';
 import { ProductModal } from './components/ProductModal';
 import { ToastContainer } from './components/ToastContainer';
 import { WelcomeSplash } from './components/WelcomeSplash';
-import { fetchProducts, mutateProduct } from './services/api';
+import { fetchPackPrice, fetchProducts, mutateProduct, updatePackPrice } from './services/api';
 import type { Product, ProductMutationPayload, ToastMessage, ToastType } from './types/product';
 import {
   SESSION_AUTH_KEY,
@@ -75,6 +76,10 @@ export default function App() {
   const [deletingProduct, setDeletingProduct] = useState<Product | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [togglingPromoIds, setTogglingPromoIds] = useState<Record<string, boolean>>({});
+  const [packPrice, setPackPrice] = useState<number | null>(null);
+  const [isLoadingPackPrice, setIsLoadingPackPrice] = useState(false);
+  const [packPriceLoadError, setPackPriceLoadError] = useState<string | null>(null);
+  const [isSavingPackPrice, setIsSavingPackPrice] = useState(false);
 
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
@@ -88,6 +93,21 @@ export default function App() {
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const loadPackPrice = useCallback(async () => {
+    setIsLoadingPackPrice(true);
+    setPackPriceLoadError(null);
+    try {
+      const price = await fetchPackPrice();
+      setPackPrice(price);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Unable to load pack price.';
+      setPackPriceLoadError(message);
+    } finally {
+      setIsLoadingPackPrice(false);
+    }
   }, []);
 
   const loadProducts = useCallback(async (showSuccessToast = false) => {
@@ -114,8 +134,9 @@ export default function App() {
   useEffect(() => {
     if (isAuthenticated) {
       loadProducts(false);
+      loadPackPrice();
     }
-  }, [isAuthenticated, loadProducts]);
+  }, [isAuthenticated, loadProducts, loadPackPrice]);
 
   const handleDismissWelcome = useCallback(() => {
     setShowWelcome(false);
@@ -139,6 +160,8 @@ export default function App() {
     }
     setIsAuthenticated(false);
     setProducts([]);
+    setPackPrice(null);
+    setPackPriceLoadError(null);
     setSearchQuery('');
     setSelectedCategory('Tous');
   };
@@ -237,6 +260,29 @@ export default function App() {
     }
   };
 
+  const handleSavePackPrice = useCallback(
+    async (nextPrice: number): Promise<boolean> => {
+      setIsSavingPackPrice(true);
+      try {
+        await updatePackPrice(Number(nextPrice));
+        setPackPrice(Number(nextPrice));
+        setPackPriceLoadError(null);
+        addToast('success', `3-Accessory Pack Price updated to ${Number(nextPrice)} DH.`);
+        return true;
+      } catch (err) {
+        const message =
+          err instanceof Error
+            ? err.message
+            : 'Unable to save the 3-Accessory Pack Price.';
+        addToast('error', message);
+        return false;
+      } finally {
+        setIsSavingPackPrice(false);
+      }
+    },
+    [addToast]
+  );
+
   if (!isAuthenticated) {
     return (
       <>
@@ -274,12 +320,23 @@ export default function App() {
       <Header
         totalProducts={products.length}
         isLoading={isLoading}
-        onRefresh={() => loadProducts(true)}
+        onRefresh={() => {
+          loadProducts(true);
+          loadPackPrice();
+        }}
         onAddProduct={handleOpenAddModal}
         onLogout={handleLogout}
       />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+        <PackPriceCard
+          currentPrice={packPrice}
+          isLoading={isLoadingPackPrice}
+          isSaving={isSavingPackPrice}
+          loadError={packPriceLoadError}
+          onSave={handleSavePackPrice}
+        />
+
         <FilterBar
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}

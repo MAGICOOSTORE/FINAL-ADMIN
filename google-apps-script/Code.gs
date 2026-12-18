@@ -5,9 +5,52 @@
  */
 
 var DRIVE_FOLDER_NAME = 'Magicoo_Store_Images';
+var SETTINGS_SHEET_NAME = 'Settings';
+var DEFAULT_PACK_PRICE = 250;
 
 function getProductsSheet_() {
   return SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
+}
+
+function getPackPrice_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName(SETTINGS_SHEET_NAME);
+  if (!sheet || sheet.getLastRow() < 1) {
+    return DEFAULT_PACK_PRICE;
+  }
+  var rows = sheet.getDataRange().getValues();
+  for (var i = 0; i < rows.length; i++) {
+    var key = String(rows[i][0] || '').trim();
+    if (key === 'pack_price' || key === 'packPrice') {
+      var parsed = Number(rows[i][1]);
+      if (!isNaN(parsed) && parsed >= 0) {
+        return parsed;
+      }
+    }
+  }
+  return DEFAULT_PACK_PRICE;
+}
+
+function savePackPrice_(packPrice) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName(SETTINGS_SHEET_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(SETTINGS_SHEET_NAME);
+    sheet.appendRow(['key', 'value']);
+  } else if (sheet.getLastRow() === 0) {
+    sheet.appendRow(['key', 'value']);
+  }
+  var rows = sheet.getDataRange().getValues();
+  for (var i = 1; i < rows.length; i++) {
+    var key = String(rows[i][0] || '').trim();
+    if (key === 'pack_price' || key === 'packPrice') {
+      sheet.getRange(i + 1, 1).setValue('pack_price');
+      sheet.getRange(i + 1, 2).setValue(packPrice);
+      return packPrice;
+    }
+  }
+  sheet.appendRow(['pack_price', packPrice]);
+  return packPrice;
 }
 
 function getOrCreateImageFolder_() {
@@ -67,7 +110,12 @@ function getHeaderIndexMap_(sheet) {
   return map;
 }
 
-function doGet() {
+function doGet(e) {
+  var queryAction = e && e.parameter ? String(e.parameter.action || '').trim() : '';
+  if (queryAction === 'get_pack_price') {
+    return jsonResponse_({ status: 'success', pack_price: getPackPrice_() });
+  }
+
   var sheet = getProductsSheet_();
   var values = sheet.getDataRange().getValues();
   if (values.length <= 1) {
@@ -221,6 +269,15 @@ function doPost(e) {
         }
       }
       return jsonResponse_({ status: 'error', message: 'Produit introuvable.' });
+    }
+
+    if (action === 'update_pack_price') {
+      var nextPrice = Number(data.pack_price);
+      if (isNaN(nextPrice) || nextPrice < 0) {
+        return jsonResponse_({ status: 'error', message: 'Prix du pack invalide.' });
+      }
+      var savedPrice = savePackPrice_(nextPrice);
+      return jsonResponse_({ status: 'success', pack_price: savedPrice });
     }
 
     return jsonResponse_({ status: 'error', message: 'Action non reconnue.' });

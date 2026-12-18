@@ -5,6 +5,7 @@ import type {
   ImageUploadItem,
   Product,
   TogglePromoPayload,
+  UpdatePackPricePayload,
 } from '../types/product';
 
 export const DEFAULT_ADMIN_PIN = '2026';
@@ -368,5 +369,24 @@ export function buildDeletePayload(id: string): DeleteProductPayload {
   return {
     action: 'delete',
     id,
+  };
+}
+
+export function parsePackPriceResponse(raw: unknown): number | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return null;
+  }
+  const record = raw as Record<string, unknown>;
+  const source =
+    record.data && typeof record.data === 'object' && !Array.isArray(record.data)
+      ? (record.data as Record<string, unknown>)
+      : record;
+  return parseOptionalPrice(source.pack_price);
+}
+
+export function buildUpdatePackPricePayload(packPrice: number): UpdatePackPricePayload {
+  return {
+    action: 'update_pack_price',
+    pack_price: Number(packPrice),
   };
 }

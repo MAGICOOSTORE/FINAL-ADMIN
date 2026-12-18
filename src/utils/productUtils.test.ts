@@ -5,6 +5,7 @@ import {
   buildDeletePayload,
   buildEditPayload,
   buildQuickPromoTogglePayload,
+  buildUpdatePackPricePayload,
   extractCategories,
   filterProducts,
   formatDateTimeLocalValue,
@@ -18,6 +19,7 @@ import {
   parseCategories,
   parseImageUrls,
   parseOptionalPrice,
+  parsePackPriceResponse,
   stripDataUrlPrefix,
   toggleCategorySelection,
   validateProductForm,
@@ -310,4 +312,17 @@ test('payload builders match Google Apps Script schema including promo columns a
   });
 
   assert.deepEqual(buildDeletePayload('42'), { action: 'delete', id: '42' });
+});
+
+test('pack price helpers parse get_pack_price responses and build update payloads', () => {
+  assert.equal(parsePackPriceResponse({ status: 'success', pack_price: 250 }), 250);
+  assert.equal(parsePackPriceResponse({ data: { pack_price: '299.5' } }), 299.5);
+  assert.equal(parsePackPriceResponse([{ id: '1' }]), null);
+  assert.equal(parsePackPriceResponse({ pack_price: '-10' }), null);
+  assert.equal(parsePackPriceResponse(null), null);
+
+  assert.deepEqual(buildUpdatePackPricePayload(300), {
+    action: 'update_pack_price',
+    pack_price: 300,
+  });
 });
