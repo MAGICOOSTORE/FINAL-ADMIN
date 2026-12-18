@@ -9,6 +9,7 @@ export interface Product {
   isPromo: boolean;
   promoPrice: number | null;
   promoEndDate: string;
+  eligibleForPack: boolean;
 }
 
 export interface ImageUploadItem {
@@ -28,6 +29,7 @@ export interface AddProductPayload {
   isPromo: boolean;
   promoPrice: number | '';
   promoEndDate: string;
+  eligibleForPack: boolean;
   images: Array<{
     name: string;
     mimeType: string;
@@ -46,6 +48,7 @@ export interface EditProductPayload {
   isPromo: boolean;
   promoPrice: number | '';
   promoEndDate: string;
+  eligibleForPack: boolean;
   existing_images: string;
   images: Array<{
     name: string;

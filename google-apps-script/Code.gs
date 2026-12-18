@@ -1,7 +1,7 @@
 /**
  * Magicoo Store - Google Apps Script Backend
  * Columns expected in the first sheet:
- * id | name | price | sub_category | category | image_url | description | isPromo | promoPrice | promoEndDate
+ * id | name | price | sub_category | category | image_url | description | isPromo | promoPrice | promoEndDate | eligibleForPack
  */
 
 var DRIVE_FOLDER_NAME = 'Magicoo_Store_Images';
@@ -103,6 +103,7 @@ function doGet() {
       promoEndDate: item.promoEndDate instanceof Date
         ? Utilities.formatDate(item.promoEndDate, Session.getScriptTimeZone(), "yyyy-MM-dd'T'HH:mm")
         : (item.promoEndDate ? String(item.promoEndDate) : ''),
+      eligibleForPack: normalizeBool_(item.eligibleForPack),
     });
   }
 
@@ -130,7 +131,7 @@ function doPost(e) {
       }
 
       var uploadedUrls = uploadBase64Images_(data.images);
-      var newRow = new Array(Math.max(sheet.getLastColumn(), 10)).fill('');
+      var newRow = new Array(Math.max(sheet.getLastColumn(), 11)).fill('');
       var valuesByCol = {
         id: nextId,
         name: data.name || '',
@@ -142,6 +143,7 @@ function doPost(e) {
         isPromo: normalizeBool_(data.isPromo),
         promoPrice: data.promoPrice !== '' && data.promoPrice !== undefined ? Number(data.promoPrice) : '',
         promoEndDate: data.promoEndDate || '',
+        eligibleForPack: normalizeBool_(data.eligibleForPack),
       };
 
       Object.keys(valuesByCol).forEach(function (colName) {
@@ -185,6 +187,7 @@ function doPost(e) {
         isPromo: normalizeBool_(data.isPromo),
         promoPrice: data.promoPrice !== '' && data.promoPrice !== undefined ? Number(data.promoPrice) : '',
         promoEndDate: data.promoEndDate !== undefined ? String(data.promoEndDate) : '',
+        eligibleForPack: normalizeBool_(data.eligibleForPack),
       };
 
       Object.keys(updatesByCol).forEach(function (colName) {

@@ -4,7 +4,6 @@ import type { ImageUploadItem, Product, ProductMutationPayload } from '../types/
 import { compressImageFile } from '../utils/imageCompression';
 import {
   DEFAULT_CATEGORY_SUGGESTIONS,
-  MAX_IMAGES_PER_PRODUCT,
   buildAddPayload,
   buildEditPayload,
   formatDateTimeLocalValue,
@@ -39,7 +38,6 @@ export function ProductModal({
   onErrorToast,
 }: ProductModalProps) {
   const isEditing = Boolean(editingProduct);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [values, setValues] = useState<ProductFormValues>({
     name: '',
@@ -50,7 +48,9 @@ export function ProductModal({
     isPromo: false,
     promoPrice: '',
     promoEndDate: '',
+    eligibleForPack: false,
   });
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [errors, setErrors] = useState<ProductFormErrors>({});
   const [existingImages, setExistingImages] = useState<string[]>([]);
   const [newImages, setNewImages] = useState<ImageUploadItem[]>([]);
@@ -72,6 +72,7 @@ export function ProductModal({
             ? String(editingProduct.promoPrice)
             : '',
         promoEndDate: formatDateTimeLocalValue(editingProduct.promoEndDate),
+        eligibleForPack: Boolean(editingProduct.eligibleForPack),
       });
       setExistingImages(parseImageUrls(editingProduct.image_url));
     } else {
@@ -84,12 +85,16 @@ export function ProductModal({
         isPromo: false,
         promoPrice: '',
         promoEndDate: '',
+        eligibleForPack: false,
       });
       setExistingImages([]);
     }
     setNewImages([]);
-    setErrors({});
     setIsCompressing(false);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+    setErrors({});
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [isOpen, editingProduct]);
 
@@ -107,7 +112,6 @@ export function ProductModal({
   if (!isOpen) return null;
 
   const totalImagesCount = existingImages.length + newImages.length;
-  const remainingSlots = Math.max(0, MAX_IMAGES_PER_PRODUCT - totalImagesCount);
 
   const categorySuggestions = mergeFilterCategories(
     [...DEFAULT_CATEGORY_SUGGESTIONS],
@@ -123,32 +127,39 @@ export function ProductModal({
   );
 
   const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
-    const fileList = e.target.files;
-    if (!fileList || fileList.length === 0) return;
-
-    const selectedFiles = Array.from(fileList);
+    const selectedFiles = Array.from(e.target.files ?? []);
     e.target.value = '';
-
-    if (remainingSlots <= 0) {
-      onErrorToast(`Maximum ${MAX_IMAGES_PER_PRODUCT} images autorisées par produit.`);
-      return;
-    }
-
-    const filesToProcess = selectedFiles.slice(0, remainingSlots);
-    if (selectedFiles.length > remainingSlots) {
-      onErrorToast(
-        `Limite de ${MAX_IMAGES_PER_PRODUCT} images : seules ${remainingSlots} image(s) supplémentaire(s) ont été ajoutées.`
-      );
-    }
+    if (selectedFiles.length === 0) return;
 
     setIsCompressing(true);
+    const compressed: ImageUploadItem[] = [];
+    let failedCount = 0;
+
     try {
-      const compressed = await Promise.all(filesToProcess.map((file) => compressImageFile(file)));
-      setNewImages((prev) => [...prev, ...compressed]);
-    } catch (err) {
-      onErrorToast(
-        err instanceof Error ? err.message : 'Erreur lors de la compression des images.'
-      );
+      for (const file of selectedFiles) {
+        if (file.type && !file.type.startsWith('image/')) {
+          failedCount += 1;
+          continue;
+        }
+        try {
+          const item = await compressImageFile(file);
+          compressed.push(item);
+        } catch {
+          failedCount += 1;
+        }
+      }
+
+      if (compressed.length > 0) {
+        setNewImages((prev) => [...prev, ...compressed]);
+      }
+
+      if (failedCount > 0) {
+        onErrorToast(
+          failedCount === 1
+            ? 'Une image n’a pas pu être traitée et a été ignorée.'
+            : `${failedCount} images n’ont pas pu être traitées et ont été ignorées.`
+        );
+      }
     } finally {
       setIsCompressing(false);
     }
@@ -164,6 +175,8 @@ export function ProductModal({
 
   const handleFormSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (isCompressing) return;
+
     const validationErrors = validateProductForm(values);
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
@@ -478,11 +491,11 @@ export function ProductModal({
                   Images du produit
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Jusqu’à {MAX_IMAGES_PER_PRODUCT} images (redimensionnées automatiquement à 1000px max).
+                  Ajoutez autant d’images que souhaité (redimensionnées automatiquement à 1000px max).
                 </p>
               </div>
               <span className="text-xs font-mono font-medium text-slate-600 tabular-nums shrink-0 whitespace-nowrap">
-                {totalImagesCount} / {MAX_IMAGES_PER_PRODUCT}
+                {totalImagesCount} {totalImagesCount > 1 ? 'images' : 'image'}
               </span>
             </div>
 
@@ -518,23 +531,23 @@ export function ProductModal({
 
             {newImages.length > 0 && (
               <div>
-                <p className="text-xs font-medium text-slate-600 mb-2">Nouvelles images à envoyer</p>
+                <p className="text-xs font-medium text-slate-600 mb-2">Nouvelles images à ajouter</p>
                 <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
                   {newImages.map((img, idx) => (
                     <div
                       key={`${img.name}-${idx}`}
-                      className="relative aspect-square rounded-lg border border-slate-200 bg-slate-100 overflow-hidden"
+                      className="relative aspect-square rounded-lg border border-slate-200 bg-slate-100 overflow-hidden group"
                     >
                       <img
-                        src={img.previewUrl}
-                        alt={`Nouvelle image ${img.name}`}
+                        src={img.previewUrl || `data:${img.mimeType};base64,${img.base64}`}
+                        alt={`Nouvelle image ${idx + 1}`}
                         className="w-full h-full object-cover"
                       />
                       <button
                         type="button"
                         onClick={() => handleRemoveNewImage(idx)}
                         disabled={busy}
-                        aria-label={`Supprimer la nouvelle image ${img.name}`}
+                        aria-label={`Supprimer la nouvelle image ${idx + 1}`}
                         className="absolute top-1.5 right-1.5 w-7 h-7 rounded-md bg-slate-900/80 hover:bg-red-600 text-white inline-flex items-center justify-center transition-colors"
                       >
                         <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -550,37 +563,34 @@ export function ProductModal({
                 ref={fileInputRef}
                 id="product-images-input"
                 type="file"
-                multiple
                 accept="image/*"
+                multiple
                 onChange={handleFileChange}
-                disabled={busy || remainingSlots === 0}
-                tabIndex={-1}
-                aria-hidden="true"
+                disabled={busy}
                 className="hidden"
               />
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                disabled={busy || remainingSlots === 0}
-                className="w-full py-3.5 px-4 rounded-xl border border-dashed border-slate-300 bg-slate-50 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 text-sm font-medium text-slate-700 transition-colors"
+                disabled={busy}
+                className="w-full min-h-[52px] sm:min-h-[48px] px-4 py-3 rounded-xl sm:rounded-lg border-2 border-dashed border-slate-300 bg-slate-50/70 hover:bg-slate-100 hover:border-slate-400 active:scale-[0.99] sm:active:scale-100 text-sm font-medium text-slate-700 inline-flex items-center justify-center gap-2 disabled:opacity-50 transition-[colors,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
               >
                 {isCompressing ? (
                   <>
-                    <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                    <span>Compression des images en cours...</span>
+                    <Loader2 className="w-4 h-4 animate-spin text-slate-600" aria-hidden="true" />
+                    <span>Compression des images...</span>
                   </>
                 ) : (
                   <>
-                    <ImagePlus className="w-4 h-4" aria-hidden="true" />
+                    <ImagePlus className="w-4 h-4 text-slate-600" aria-hidden="true" />
                     <span>
-                      {remainingSlots === 0
-                        ? `Limite atteinte (${MAX_IMAGES_PER_PRODUCT} images)`
-                        : `Sélectionner des images (${remainingSlots} disponible${remainingSlots > 1 ? 's' : ''})`}
+                      {totalImagesCount > 0 ? 'Ajouter d’autres images' : 'Sélectionner des images'}
                     </span>
                   </>
                 )}
               </button>
             </div>
+
               </div>
             </div>
 

@@ -54,10 +54,22 @@ export function ProductCard({
           </div>
         )}
 
-        {product.isPromo && (
-          <span className="absolute top-1.5 left-1.5 sm:top-2.5 sm:left-2.5 px-1.5 sm:px-2 py-0.5 rounded bg-red-600 text-white text-[10px] sm:text-[11px] font-bold tracking-wide uppercase shadow-xs">
-            PROMO
-          </span>
+        {(product.isPromo || product.eligibleForPack) && (
+          <div className="absolute top-1.5 left-1.5 right-1.5 sm:top-2.5 sm:left-2.5 sm:right-2.5 flex flex-wrap items-center gap-1 sm:gap-1.5 pointer-events-none">
+            {product.isPromo && (
+              <span className="px-1.5 sm:px-2 py-0.5 rounded bg-red-600 text-white text-[10px] sm:text-[11px] font-bold tracking-wide uppercase shadow-xs">
+                PROMO
+              </span>
+            )}
+            {product.eligibleForPack && (
+              <span
+                data-testid="pack-badge"
+                className="px-1.5 sm:px-2 py-0.5 rounded bg-slate-900 text-white text-[10px] sm:text-[11px] font-bold tracking-wide uppercase shadow-xs"
+              >
+                PACK
+              </span>
+            )}
+          </div>
         )}
 
         {imageUrls.length > 1 && (

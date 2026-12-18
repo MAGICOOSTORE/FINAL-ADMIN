@@ -37,6 +37,7 @@ function makeProduct(overrides: Partial<Product> = {}): Product {
     isPromo: false,
     promoPrice: null,
     promoEndDate: '',
+    eligibleForPack: false,
     ...overrides,
   };
 }
@@ -93,6 +94,7 @@ test('normalizeProductsResponse parses arrays and wrapped payloads safely includ
       isPromo: 'TRUE',
       promoPrice: '349',
       promoEndDate: '2026-12-31T23:59',
+      eligibleForPack: 'TRUE',
     },
   ]);
   assert.equal(direct.length, 1);
@@ -101,6 +103,7 @@ test('normalizeProductsResponse parses arrays and wrapped payloads safely includ
   assert.equal(direct[0].isPromo, true);
   assert.equal(direct[0].promoPrice, 349);
   assert.equal(direct[0].promoEndDate, '2026-12-31T23:59');
+  assert.equal(direct[0].eligibleForPack, true);
 
   const wrapped = normalizeProductsResponse({
     data: [{ id: 2, name: 'Sac Cuir', price: 890 }],
@@ -111,6 +114,7 @@ test('normalizeProductsResponse parses arrays and wrapped payloads safely includ
   assert.equal(wrapped[0].isPromo, false);
   assert.equal(wrapped[0].promoPrice, null);
   assert.equal(wrapped[0].promoEndDate, '');
+  assert.equal(wrapped[0].eligibleForPack, false);
 });
 
 test('extractCategories deduplicates case-insensitively and sorts', () => {
@@ -204,6 +208,7 @@ test('validateProductForm catches missing name, invalid price, and missing promo
     isPromo: true,
     promoPrice: '',
     promoEndDate: '',
+    eligibleForPack: false,
   });
   assert.ok(invalid.name);
   assert.ok(invalid.price);
@@ -218,6 +223,7 @@ test('validateProductForm catches missing name, invalid price, and missing promo
     isPromo: true,
     promoPrice: '299',
     promoEndDate: '',
+    eligibleForPack: true,
   });
   assert.deepEqual(valid, {});
 });
@@ -233,6 +239,7 @@ test('payload builders match Google Apps Script schema including promo columns a
       isPromo: true,
       promoPrice: '350',
       promoEndDate: '2026-12-31T23:59',
+      eligibleForPack: true,
     },
     [{ name: 'photo.jpg', mimeType: 'image/jpeg', base64: 'abc123', previewUrl: 'data:...' }]
   );
@@ -246,6 +253,7 @@ test('payload builders match Google Apps Script schema including promo columns a
     isPromo: true,
     promoPrice: 350,
     promoEndDate: '2026-12-31T23:59',
+    eligibleForPack: true,
     images: [{ name: 'photo.jpg', mimeType: 'image/jpeg', base64: 'abc123' }],
   });
 
@@ -260,6 +268,7 @@ test('payload builders match Google Apps Script schema including promo columns a
       isPromo: false,
       promoPrice: '',
       promoEndDate: '',
+      eligibleForPack: false,
     },
     ['https://img.test/1.jpg', 'https://img.test/2.jpg'],
     []
@@ -275,6 +284,7 @@ test('payload builders match Google Apps Script schema including promo columns a
     isPromo: false,
     promoPrice: '',
     promoEndDate: '',
+    eligibleForPack: false,
     existing_images: 'https://img.test/1.jpg, https://img.test/2.jpg',
     images: [],
   });

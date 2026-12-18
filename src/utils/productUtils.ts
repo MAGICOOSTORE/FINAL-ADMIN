@@ -142,6 +142,7 @@ export function normalizeProductsResponse(raw: unknown): Product[] {
           rawPromoEndDate === null || rawPromoEndDate === undefined
             ? ''
             : String(rawPromoEndDate).trim(),
+        eligibleForPack: parseBooleanFlag(item.eligibleForPack),
       };
     })
     .filter((product) => product.id.length > 0 || product.name.length > 0);
@@ -267,6 +268,7 @@ export interface ProductFormValues {
   isPromo: boolean;
   promoPrice: string;
   promoEndDate: string;
+  eligibleForPack: boolean;
 }
 
 export interface ProductFormErrors {
@@ -320,6 +322,7 @@ export function buildAddPayload(
     sub_category: values.sub_category.trim(),
     description: values.description.trim(),
     ...serializePromoFields(values),
+    eligibleForPack: Boolean(values.eligibleForPack),
     images: images.map(({ name, mimeType, base64 }) => ({
       name,
       mimeType,
@@ -343,6 +346,7 @@ export function buildEditPayload(
     sub_category: values.sub_category.trim(),
     description: values.description.trim(),
     ...serializePromoFields(values),
+    eligibleForPack: Boolean(values.eligibleForPack),
     existing_images: keptExistingUrls.join(', '),
     images: newImages.map(({ name, mimeType, base64 }) => ({
       name,
