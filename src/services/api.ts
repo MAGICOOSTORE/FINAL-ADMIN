@@ -1,8 +1,8 @@
-import type { Product, ProductMutationPayload } from '../types/product';
+import type { PackSettings, Product, ProductMutationPayload } from '../types/product';
 import {
-  buildUpdatePackPricePayload,
+  buildUpdatePackSettingsPayload,
   normalizeProductsResponse,
-  parsePackPriceResponse,
+  parsePackSettingsResponse,
 } from '../utils/productUtils';
 
 export const GAS_API_URL =
@@ -36,9 +36,9 @@ export async function fetchProducts(): Promise<Product[]> {
   return normalizeProductsResponse(parsed);
 }
 
-export async function fetchPackPrice(): Promise<number> {
+export async function fetchPackSettings(): Promise<PackSettings> {
   const separator = GAS_API_URL.includes('?') ? '&' : '?';
-  const response = await fetch(`${GAS_API_URL}${separator}action=get_pack_price`, {
+  const response = await fetch(`${GAS_API_URL}${separator}action=get_pack_settings`, {
     method: 'GET',
     redirect: 'follow',
   });
@@ -52,22 +52,22 @@ export async function fetchPackPrice(): Promise<number> {
   try {
     parsed = JSON.parse(text);
   } catch {
-    throw new Error('Réponse invalide pour le prix du pack.');
+    throw new Error('Invalid response received for pack settings.');
   }
 
   if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
     const record = parsed as Record<string, unknown>;
     if (record.error || record.status === 'error') {
-      throw new Error(String(record.error || record.message || 'Impossible de charger le prix du pack.'));
+      throw new Error(String(record.error || record.message || 'Unable to load pack settings.'));
     }
   }
 
-  const packPrice = parsePackPriceResponse(parsed);
-  if (packPrice === null) {
-    throw new Error('Prix du pack introuvable dans la réponse du serveur.');
+  const settings = parsePackSettingsResponse(parsed);
+  if (settings === null) {
+    throw new Error('Pack settings missing from server response.');
   }
 
-  return packPrice;
+  return settings;
 }
 
 export async function mutateProduct(payload: ProductMutationPayload): Promise<void> {
@@ -106,6 +106,6 @@ export async function mutateProduct(payload: ProductMutationPayload): Promise<vo
   }
 }
 
-export async function updatePackPrice(packPrice: number): Promise<void> {
-  await mutateProduct(buildUpdatePackPricePayload(packPrice));
+export async function updatePackSettings(settings: PackSettings): Promise<void> {
+  await mutateProduct(buildUpdatePackSettingsPayload(settings));
 }

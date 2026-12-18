@@ -7,31 +7,41 @@
 var DRIVE_FOLDER_NAME = 'Magicoo_Store_Images';
 var SETTINGS_SHEET_NAME = 'Settings';
 var DEFAULT_PACK_PRICE = 250;
+var DEFAULT_PACK_QTY = 3;
 
 function getProductsSheet_() {
   return SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
 }
 
-function getPackPrice_() {
+function getPackSettings_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sheet = ss.getSheetByName(SETTINGS_SHEET_NAME);
+  var result = {
+    pack_price: DEFAULT_PACK_PRICE,
+    pack_qty: DEFAULT_PACK_QTY,
+  };
   if (!sheet || sheet.getLastRow() < 1) {
-    return DEFAULT_PACK_PRICE;
+    return result;
   }
   var rows = sheet.getDataRange().getValues();
   for (var i = 0; i < rows.length; i++) {
     var key = String(rows[i][0] || '').trim();
     if (key === 'pack_price' || key === 'packPrice') {
-      var parsed = Number(rows[i][1]);
-      if (!isNaN(parsed) && parsed >= 0) {
-        return parsed;
+      var parsedPrice = Number(rows[i][1]);
+      if (!isNaN(parsedPrice) && parsedPrice >= 0) {
+        result.pack_price = parsedPrice;
+      }
+    } else if (key === 'pack_qty' || key === 'packQuantity') {
+      var parsedQty = Math.floor(Number(rows[i][1]));
+      if (!isNaN(parsedQty) && parsedQty >= 1) {
+        result.pack_qty = parsedQty;
       }
     }
   }
-  return DEFAULT_PACK_PRICE;
+  return result;
 }
 
-function savePackPrice_(packPrice) {
+function savePackSettings_(packPrice, packQty) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sheet = ss.getSheetByName(SETTINGS_SHEET_NAME);
   if (!sheet) {
@@ -41,16 +51,25 @@ function savePackPrice_(packPrice) {
     sheet.appendRow(['key', 'value']);
   }
   var rows = sheet.getDataRange().getValues();
+  var rowByKey = {};
   for (var i = 1; i < rows.length; i++) {
     var key = String(rows[i][0] || '').trim();
-    if (key === 'pack_price' || key === 'packPrice') {
-      sheet.getRange(i + 1, 1).setValue('pack_price');
-      sheet.getRange(i + 1, 2).setValue(packPrice);
-      return packPrice;
-    }
+    if (key === 'pack_price' || key === 'packPrice') rowByKey.pack_price = i + 1;
+    if (key === 'pack_qty' || key === 'packQuantity') rowByKey.pack_qty = i + 1;
   }
-  sheet.appendRow(['pack_price', packPrice]);
-  return packPrice;
+  if (rowByKey.pack_price) {
+    sheet.getRange(rowByKey.pack_price, 1).setValue('pack_price');
+    sheet.getRange(rowByKey.pack_price, 2).setValue(packPrice);
+  } else {
+    sheet.appendRow(['pack_price', packPrice]);
+  }
+  if (rowByKey.pack_qty) {
+    sheet.getRange(rowByKey.pack_qty, 1).setValue('pack_qty');
+    sheet.getRange(rowByKey.pack_qty, 2).setValue(packQty);
+  } else {
+    sheet.appendRow(['pack_qty', packQty]);
+  }
+  return { pack_price: packPrice, pack_qty: packQty };
 }
 
 function getOrCreateImageFolder_() {
@@ -112,8 +131,13 @@ function getHeaderIndexMap_(sheet) {
 
 function doGet(e) {
   var queryAction = e && e.parameter ? String(e.parameter.action || '').trim() : '';
-  if (queryAction === 'get_pack_price') {
-    return jsonResponse_({ status: 'success', pack_price: getPackPrice_() });
+  if (queryAction === 'get_pack_settings') {
+    var settings = getPackSettings_();
+    return jsonResponse_({
+      status: 'success',
+      pack_price: settings.pack_price,
+      pack_qty: settings.pack_qty,
+    });
   }
 
   var sheet = getProductsSheet_();
@@ -271,13 +295,21 @@ function doPost(e) {
       return jsonResponse_({ status: 'error', message: 'Produit introuvable.' });
     }
 
-    if (action === 'update_pack_price') {
+    if (action === 'update_pack_settings') {
       var nextPrice = Number(data.pack_price);
+      var nextQty = Number(data.pack_qty);
       if (isNaN(nextPrice) || nextPrice < 0) {
         return jsonResponse_({ status: 'error', message: 'Prix du pack invalide.' });
       }
-      var savedPrice = savePackPrice_(nextPrice);
-      return jsonResponse_({ status: 'success', pack_price: savedPrice });
+      if (isNaN(nextQty) || Math.floor(nextQty) !== nextQty || nextQty < 1) {
+        return jsonResponse_({ status: 'error', message: 'Quantité du pack invalide.' });
+      }
+      var saved = savePackSettings_(nextPrice, nextQty);
+      return jsonResponse_({
+        status: 'success',
+        pack_price: saved.pack_price,
+        pack_qty: saved.pack_qty,
+      });
     }
 
     return jsonResponse_({ status: 'error', message: 'Action non reconnue.' });

@@ -68,9 +68,15 @@ export interface DeleteProductPayload {
   id: string;
 }
 
-export interface UpdatePackPricePayload {
-  action: 'update_pack_price';
+export interface PackSettings {
   pack_price: number;
+  pack_qty: number;
+}
+
+export interface UpdatePackSettingsPayload {
+  action: 'update_pack_settings';
+  pack_price: number;
+  pack_qty: number;
 }
 
 export type ProductMutationPayload =
@@ -78,7 +84,7 @@ export type ProductMutationPayload =
   | EditProductPayload
   | TogglePromoPayload
   | DeleteProductPayload
-  | UpdatePackPricePayload;
+  | UpdatePackSettingsPayload;
 
 export type ToastType = 'success' | 'error' | 'info';
 

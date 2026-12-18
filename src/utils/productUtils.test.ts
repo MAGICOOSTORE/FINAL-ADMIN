@@ -5,7 +5,7 @@ import {
   buildDeletePayload,
   buildEditPayload,
   buildQuickPromoTogglePayload,
-  buildUpdatePackPricePayload,
+  buildUpdatePackSettingsPayload,
   extractCategories,
   filterProducts,
   formatDateTimeLocalValue,
@@ -19,7 +19,8 @@ import {
   parseCategories,
   parseImageUrls,
   parseOptionalPrice,
-  parsePackPriceResponse,
+  parsePackQty,
+  parsePackSettingsResponse,
   stripDataUrlPrefix,
   toggleCategorySelection,
   validateProductForm,
@@ -314,15 +315,29 @@ test('payload builders match Google Apps Script schema including promo columns a
   assert.deepEqual(buildDeletePayload('42'), { action: 'delete', id: '42' });
 });
 
-test('pack price helpers parse get_pack_price responses and build update payloads', () => {
-  assert.equal(parsePackPriceResponse({ status: 'success', pack_price: 250 }), 250);
-  assert.equal(parsePackPriceResponse({ data: { pack_price: '299.5' } }), 299.5);
-  assert.equal(parsePackPriceResponse([{ id: '1' }]), null);
-  assert.equal(parsePackPriceResponse({ pack_price: '-10' }), null);
-  assert.equal(parsePackPriceResponse(null), null);
+test('pack settings helpers parse get_pack_settings responses and build update payloads', () => {
+  assert.equal(parsePackQty(3), 3);
+  assert.equal(parsePackQty('6'), 6);
+  assert.equal(parsePackQty('0'), null);
+  assert.equal(parsePackQty('-2'), null);
+  assert.equal(parsePackQty('2.5'), null);
+  assert.equal(parsePackQty(''), null);
 
-  assert.deepEqual(buildUpdatePackPricePayload(300), {
-    action: 'update_pack_price',
+  assert.deepEqual(parsePackSettingsResponse({ status: 'success', pack_price: 250, pack_qty: 3 }), {
+    pack_price: 250,
+    pack_qty: 3,
+  });
+  assert.deepEqual(parsePackSettingsResponse({ data: { pack_price: '299.5', pack_qty: '4' } }), {
+    pack_price: 299.5,
+    pack_qty: 4,
+  });
+  assert.equal(parsePackSettingsResponse({ pack_price: 250, pack_qty: 0 }), null);
+  assert.equal(parsePackSettingsResponse({ pack_price: 250 }), null);
+  assert.equal(parsePackSettingsResponse([{ id: '1' }]), null);
+
+  assert.deepEqual(buildUpdatePackSettingsPayload({ pack_price: 300, pack_qty: 4 }), {
+    action: 'update_pack_settings',
     pack_price: 300,
+    pack_qty: 4,
   });
 });

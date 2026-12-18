@@ -3,9 +3,10 @@ import type {
   DeleteProductPayload,
   EditProductPayload,
   ImageUploadItem,
+  PackSettings,
   Product,
   TogglePromoPayload,
-  UpdatePackPricePayload,
+  UpdatePackSettingsPayload,
 } from '../types/product';
 
 export const DEFAULT_ADMIN_PIN = '2026';
@@ -372,7 +373,19 @@ export function buildDeletePayload(id: string): DeleteProductPayload {
   };
 }
 
-export function parsePackPriceResponse(raw: unknown): number | null {
+export function parsePackQty(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') {
+    return null;
+  }
+  const normalized = String(value).trim();
+  if (!normalized || !/^\d+$/.test(normalized)) {
+    return null;
+  }
+  const parsed = Number(normalized);
+  return Number.isSafeInteger(parsed) && parsed >= 1 ? parsed : null;
+}
+
+export function parsePackSettingsResponse(raw: unknown): PackSettings | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return null;
   }
@@ -381,12 +394,23 @@ export function parsePackPriceResponse(raw: unknown): number | null {
     record.data && typeof record.data === 'object' && !Array.isArray(record.data)
       ? (record.data as Record<string, unknown>)
       : record;
-  return parseOptionalPrice(source.pack_price);
+  const packPrice = parseOptionalPrice(source.pack_price);
+  const packQty = parsePackQty(source.pack_qty);
+  if (packPrice === null || packQty === null) {
+    return null;
+  }
+  return {
+    pack_price: packPrice,
+    pack_qty: packQty,
+  };
 }
 
-export function buildUpdatePackPricePayload(packPrice: number): UpdatePackPricePayload {
+export function buildUpdatePackSettingsPayload(
+  settings: PackSettings
+): UpdatePackSettingsPayload {
   return {
-    action: 'update_pack_price',
-    pack_price: Number(packPrice),
+    action: 'update_pack_settings',
+    pack_price: Number(settings.pack_price),
+    pack_qty: Number(settings.pack_qty),
   };
 }

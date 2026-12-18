@@ -14,8 +14,14 @@ import { ProductCard } from './components/ProductCard';
 import { ProductModal } from './components/ProductModal';
 import { ToastContainer } from './components/ToastContainer';
 import { WelcomeSplash } from './components/WelcomeSplash';
-import { fetchPackPrice, fetchProducts, mutateProduct, updatePackPrice } from './services/api';
-import type { Product, ProductMutationPayload, ToastMessage, ToastType } from './types/product';
+import { fetchPackSettings, fetchProducts, mutateProduct, updatePackSettings } from './services/api';
+import type {
+  PackSettings,
+  Product,
+  ProductMutationPayload,
+  ToastMessage,
+  ToastType,
+} from './types/product';
 import {
   SESSION_AUTH_KEY,
   buildDeletePayload,
@@ -76,10 +82,10 @@ export default function App() {
   const [deletingProduct, setDeletingProduct] = useState<Product | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [togglingPromoIds, setTogglingPromoIds] = useState<Record<string, boolean>>({});
-  const [packPrice, setPackPrice] = useState<number | null>(null);
-  const [isLoadingPackPrice, setIsLoadingPackPrice] = useState(false);
-  const [packPriceLoadError, setPackPriceLoadError] = useState<string | null>(null);
-  const [isSavingPackPrice, setIsSavingPackPrice] = useState(false);
+  const [packSettings, setPackSettings] = useState<PackSettings | null>(null);
+  const [isLoadingPackSettings, setIsLoadingPackSettings] = useState(false);
+  const [packSettingsLoadError, setPackSettingsLoadError] = useState<string | null>(null);
+  const [isSavingPackSettings, setIsSavingPackSettings] = useState(false);
 
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
@@ -95,18 +101,18 @@ export default function App() {
     setToasts((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
-  const loadPackPrice = useCallback(async () => {
-    setIsLoadingPackPrice(true);
-    setPackPriceLoadError(null);
+  const loadPackSettings = useCallback(async () => {
+    setIsLoadingPackSettings(true);
+    setPackSettingsLoadError(null);
     try {
-      const price = await fetchPackPrice();
-      setPackPrice(price);
+      const settings = await fetchPackSettings();
+      setPackSettings(settings);
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : 'Unable to load pack price.';
-      setPackPriceLoadError(message);
+        err instanceof Error ? err.message : 'Unable to load pack settings.';
+      setPackSettingsLoadError(message);
     } finally {
-      setIsLoadingPackPrice(false);
+      setIsLoadingPackSettings(false);
     }
   }, []);
 
@@ -134,9 +140,9 @@ export default function App() {
   useEffect(() => {
     if (isAuthenticated) {
       loadProducts(false);
-      loadPackPrice();
+      loadPackSettings();
     }
-  }, [isAuthenticated, loadProducts, loadPackPrice]);
+  }, [isAuthenticated, loadProducts, loadPackSettings]);
 
   const handleDismissWelcome = useCallback(() => {
     setShowWelcome(false);
@@ -160,8 +166,8 @@ export default function App() {
     }
     setIsAuthenticated(false);
     setProducts([]);
-    setPackPrice(null);
-    setPackPriceLoadError(null);
+    setPackSettings(null);
+    setPackSettingsLoadError(null);
     setSearchQuery('');
     setSelectedCategory('Tous');
   };
@@ -260,24 +266,31 @@ export default function App() {
     }
   };
 
-  const handleSavePackPrice = useCallback(
-    async (nextPrice: number): Promise<boolean> => {
-      setIsSavingPackPrice(true);
+  const handleSavePackSettings = useCallback(
+    async (nextSettings: PackSettings): Promise<boolean> => {
+      setIsSavingPackSettings(true);
       try {
-        await updatePackPrice(Number(nextPrice));
-        setPackPrice(Number(nextPrice));
-        setPackPriceLoadError(null);
-        addToast('success', `3-Accessory Pack Price updated to ${Number(nextPrice)} DH.`);
+        const normalized: PackSettings = {
+          pack_price: Number(nextSettings.pack_price),
+          pack_qty: Number(nextSettings.pack_qty),
+        };
+        await updatePackSettings(normalized);
+        setPackSettings(normalized);
+        setPackSettingsLoadError(null);
+        addToast(
+          'success',
+          `Pack settings updated (${normalized.pack_qty} ${
+            normalized.pack_qty === 1 ? 'item' : 'items'
+          } = ${normalized.pack_price} DH).`
+        );
         return true;
       } catch (err) {
         const message =
-          err instanceof Error
-            ? err.message
-            : 'Unable to save the 3-Accessory Pack Price.';
+          err instanceof Error ? err.message : 'Unable to save pack settings.';
         addToast('error', message);
         return false;
       } finally {
-        setIsSavingPackPrice(false);
+        setIsSavingPackSettings(false);
       }
     },
     [addToast]
@@ -322,7 +335,7 @@ export default function App() {
         isLoading={isLoading}
         onRefresh={() => {
           loadProducts(true);
-          loadPackPrice();
+          loadPackSettings();
         }}
         onAddProduct={handleOpenAddModal}
         onLogout={handleLogout}
@@ -330,11 +343,11 @@ export default function App() {
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
         <PackPriceCard
-          currentPrice={packPrice}
-          isLoading={isLoadingPackPrice}
-          isSaving={isSavingPackPrice}
-          loadError={packPriceLoadError}
-          onSave={handleSavePackPrice}
+          currentSettings={packSettings}
+          isLoading={isLoadingPackSettings}
+          isSaving={isSavingPackSettings}
+          loadError={packSettingsLoadError}
+          onSave={handleSavePackSettings}
         />
 
         <FilterBar
